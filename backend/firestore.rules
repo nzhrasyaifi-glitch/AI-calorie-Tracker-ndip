@@ -1,0 +1,401 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==========================================
+    // GENERAL FUNCTIONS
+    // ==========================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data
+        .diff(resource.data)
+        .affectedKeys()
+        .hasOnly(fields);
+    }
+
+    function nonEmptyString(value) {
+      return value is string && value.size() > 0;
+    }
+
+    function validLocalDate(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function validTimezoneId(value) {
+      return value is string
+        && value.matches(
+          '^(UTC|GMT|[A-Za-z_+-]+(/[A-Za-z0-9_+.-]+)+)$'
+        );
+    }
+
+    function validMealType(value) {
+      return value in [
+        'Sarapan',
+        'Makan Siang',
+        'Makan Malam',
+        'Camilan'
+      ];
+    }
+
+    // ==========================================
+    // USER PROFILE
+    // ==========================================
+
+    match /users/{uid} {
+
+      function validProfile() {
+        let d = request.resource.data;
+
+        return d.uid == uid
+          && nonEmptyString(d.name)
+          && nonEmptyString(d.email)
+          && d.dateOfBirth is timestamp
+          && d.age is int
+          && d.age >= 0
+          && d.age <= 120
+          && nonEmptyString(d.gender)
+          && d.heightCm is number
+          && d.heightCm >= 50
+          && d.heightCm <= 250
+          && d.weightKg is number
+          && d.weightKg >= 20
+          && d.weightKg <= 500
+          && nonEmptyString(d.activityLevel)
+          && nonEmptyString(d.goal)
+          && d.targetWeightKg is number
+          && d.targetWeightKg >= 20
+          && d.targetWeightKg <= 500
+          && d.dailyWaterTargetMl is number
+          && d.dailyWaterTargetMl >= 0
+          && d.dailyWaterTargetMl <= 10000;
+      }
+
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'dateOfBirth', 'age',
+          'gender', 'heightCm', 'weightKg', 'activityLevel',
+          'goal', 'targetWeightKg', 'dailyWaterTargetMl',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'dateOfBirth', 'age',
+          'gender', 'heightCm', 'weightKg', 'activityLevel',
+          'goal', 'targetWeightKg', 'dailyWaterTargetMl',
+          'createdAt', 'updatedAt'
+        ])
+        && validProfile()
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && validProfile()
+        && changedOnly([
+          'name', 'email', 'gender', 'heightCm', 'weightKg',
+          'activityLevel', 'goal', 'targetWeightKg',
+          'dailyWaterTargetMl', 'updatedAt'
+        ])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      // ==========================================
+      // FOOD LOGS
+      // ==========================================
+
+      match /food_logs/{logId} {
+
+        function validFoodLog() {
+          let d = request.resource.data;
+
+          return d.keys().hasAll([
+            'foodId', 'foodName', 'quantity', 'servingSize',
+            'calories', 'protein', 'carbs', 'fat',
+            'mealType', 'inputMethod', 'consumedAt',
+            'localDate', 'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'foodId', 'foodName', 'quantity', 'servingSize',
+            'calories', 'protein', 'carbs', 'fat',
+            'mealType', 'inputMethod', 'consumedAt',
+            'localDate', 'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && (d.foodId == null || d.foodId is string)
+          && nonEmptyString(d.foodName)
+          && d.quantity is number
+          && d.quantity > 0 && d.quantity <= 1000
+          && d.servingSize is number
+          && d.servingSize > 0 && d.servingSize <= 10000
+          && d.calories is number
+          && d.calories >= 0 && d.calories <= 1000000
+          && d.protein is number
+          && d.protein >= 0 && d.protein <= 1000000
+          && d.carbs is number
+          && d.carbs >= 0 && d.carbs <= 1000000
+          && d.fat is number
+          && d.fat >= 0 && d.fat <= 1000000
+          && validMealType(d.mealType)
+          && d.inputMethod in ['manual', 'ai']
+          && d.consumedAt is timestamp
+          && validLocalDate(d.localDate)
+          && validTimezoneId(d.timezoneId)
+          && d.createdAt is timestamp
+          && d.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validFoodLog()
+          && request.resource.data.inputMethod == 'manual'
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isOwner(uid)
+          && validFoodLog()
+          && changedOnly([
+            'foodId', 'foodName', 'quantity', 'servingSize',
+            'calories', 'protein', 'carbs', 'fat',
+            'mealType', 'consumedAt', 'localDate',
+            'timezoneId', 'updatedAt'
+          ]);
+      }
+
+      // ==========================================
+      // AI RESULTS
+      // ==========================================
+
+      match /ai_results/{resultId} {
+
+        allow read: if isOwner(uid);
+
+        allow update: if isOwner(uid)
+          && changedOnly([
+            'correctedFood', 'finalFood', 'servingSize',
+            'calories', 'protein', 'carbs', 'fat'
+          ])
+          && (
+            request.resource.data.correctedFood == null
+            || nonEmptyString(request.resource.data.correctedFood)
+          )
+          && nonEmptyString(request.resource.data.finalFood)
+          && request.resource.data.servingSize is number
+          && request.resource.data.servingSize > 0
+          && request.resource.data.servingSize <= 10000
+          && request.resource.data.calories is number
+          && request.resource.data.calories >= 0
+          && request.resource.data.calories <= 1000000
+          && request.resource.data.protein is number
+          && request.resource.data.protein >= 0
+          && request.resource.data.protein <= 1000000
+          && request.resource.data.carbs is number
+          && request.resource.data.carbs >= 0
+          && request.resource.data.carbs <= 1000000
+          && request.resource.data.fat is number
+          && request.resource.data.fat >= 0
+          && request.resource.data.fat <= 1000000;
+
+        allow create, delete: if false;
+      }
+
+      // ==========================================
+      // DAILY TARGETS
+      // ==========================================
+
+      match /daily_targets/{date} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      // ==========================================
+      // DAILY SUMMARIES
+      // ==========================================
+
+      match /daily_summaries/{date} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      // ==========================================
+      // WEIGHT HISTORY
+      // ==========================================
+
+      match /weight_history/{weightId} {
+
+        function validWeight() {
+          let d = request.resource.data;
+
+          return d.keys().hasAll([
+            'weight', 'recordedAt', 'localDate',
+            'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'weight', 'recordedAt', 'localDate',
+            'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && d.weight is number
+          && d.weight >= 20 && d.weight <= 500
+          && d.recordedAt is timestamp
+          && validLocalDate(d.localDate)
+          && validTimezoneId(d.timezoneId)
+          && d.createdAt is timestamp
+          && d.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validWeight()
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isOwner(uid)
+          && validWeight()
+          && changedOnly([
+            'weight', 'recordedAt', 'localDate',
+            'timezoneId', 'updatedAt'
+          ]);
+      }
+
+      // ==========================================
+      // WATER LOGS
+      // ==========================================
+
+      match /water_logs/{waterLogId} {
+
+        function validWater() {
+          let d = request.resource.data;
+
+          return d.keys().hasAll([
+            'amountMl', 'consumedAt', 'localDate',
+            'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'amountMl', 'consumedAt', 'localDate',
+            'timezoneId', 'createdAt', 'updatedAt'
+          ])
+          && d.amountMl is int
+          && d.amountMl > 0 && d.amountMl <= 10000
+          && d.consumedAt is timestamp
+          && validLocalDate(d.localDate)
+          && validTimezoneId(d.timezoneId)
+          && d.createdAt is timestamp
+          && d.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validWater()
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isOwner(uid)
+          && validWater()
+          && changedOnly([
+            'amountMl', 'consumedAt', 'localDate',
+            'timezoneId', 'updatedAt'
+          ]);
+      }
+
+      // ==========================================
+      // MEAL PLANS
+      // ==========================================
+
+      match /meal_plans/{mealPlanId} {
+
+        function validMealPlan() {
+          let d = request.resource.data;
+
+          return d.keys().hasAll([
+            'foodId', 'foodName', 'mealType', 'quantity',
+            'servingSize', 'calories', 'protein', 'carbs',
+            'fat', 'plannedDate', 'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'foodId', 'foodName', 'mealType', 'quantity',
+            'servingSize', 'calories', 'protein', 'carbs',
+            'fat', 'plannedDate', 'createdAt', 'updatedAt'
+          ])
+          && (d.foodId == null || d.foodId is string)
+          && nonEmptyString(d.foodName)
+          && validMealType(d.mealType)
+          && d.quantity is number
+          && d.quantity > 0 && d.quantity <= 1000
+          && d.servingSize is number
+          && d.servingSize > 0 && d.servingSize <= 10000
+          && (
+            d.calories == null
+            || (d.calories is number && d.calories >= 0 && d.calories <= 1000000)
+          )
+          && (
+            d.protein == null
+            || (d.protein is number && d.protein >= 0 && d.protein <= 1000000)
+          )
+          && (
+            d.carbs == null
+            || (d.carbs is number && d.carbs >= 0 && d.carbs <= 1000000)
+          )
+          && (
+            d.fat == null
+            || (d.fat is number && d.fat >= 0 && d.fat <= 1000000)
+          )
+          && d.plannedDate is timestamp
+          && d.createdAt is timestamp
+          && d.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validMealPlan()
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isOwner(uid)
+          && validMealPlan()
+          && changedOnly([
+            'foodId', 'foodName', 'mealType', 'quantity',
+            'servingSize', 'calories', 'protein', 'carbs',
+            'fat', 'plannedDate', 'updatedAt'
+          ]);
+      }
+
+      // ==========================================
+      // RECOMMENDATIONS
+      // ==========================================
+
+      match /recommendations/{recommendationId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    // ==========================================
+    // MASTER FOOD ITEMS
+    // ==========================================
+
+    match /food_items/{foodId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ==========================================
+    // DENY EVERYTHING ELSE
+    // ==========================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

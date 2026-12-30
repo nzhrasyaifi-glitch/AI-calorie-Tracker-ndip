@@ -1,0 +1,130 @@
+# CATATAN SERAH TERIMA BACKEND
+## AI Calorie Tracker — Divisi AI Developer
+
+**Status:** Backend siap untuk integrasi AI  
+**Tanggal:** 25 Desember 2026
+
+### 1. Teknologi Backend
+
+- Node.js
+- Express.js
+- Firebase Authentication
+- Cloud Firestore
+- Cloudinary untuk penyimpanan gambar
+- Multer untuk menerima file gambar
+
+### 2. Fitur Backend yang Sudah Tersedia
+
+| Fitur | Status |
+|---|---|
+| Firebase Authentication | Selesai |
+| User Profile API | Selesai |
+| Food Logs API | Selesai |
+| Daily Target API | Selesai |
+| Daily Summary API | Selesai |
+| Weight History API | Selesai |
+| Water Logs API | Selesai |
+| Meal Plans API | Selesai |
+| AI Results API | Selesai |
+| Recommendations API | Selesai |
+| Upload foto Cloudinary | Selesai dan berhasil diuji |
+
+### 3. Endpoint yang Berkaitan dengan AI
+
+**A. Upload Foto Makanan**
+
+- Method: `POST`
+- Endpoint: `/api/uploads/food-image`
+- Authentication: Bearer Token
+- Content-Type: `multipart/form-data`
+- Nama field gambar: `image`
+- Batas ukuran: 5 MB
+
+Fungsi:
+- Menerima foto makanan.
+- Mengunggah foto ke Cloudinary.
+- Mengembalikan URL foto (`imageUrl`).
+
+Contoh respons:
+
+```json
+{
+  "success": true,
+  "message": "Foto makanan berhasil diunggah",
+  "data": {
+    "imageUrl": "URL_FOTO_CLOUDINARY",
+    "publicId": "ID_FOTO",
+    "format": "jpg",
+    "bytes": 39942
+  }
+}
+```
+
+**B. Menyimpan Hasil AI**
+
+- Method: `POST`
+- Endpoint: `/api/ai-results`
+- Authentication: Bearer Token
+- Content-Type: `application/json`
+
+Field yang diterima:
+
+```json
+{
+  "imageUrl": "URL_FOTO_CLOUDINARY",
+  "foodName": "Nasi Goreng",
+  "confidence": 0.95,
+  "estimatedCalories": 350,
+  "estimatedProtein": 10,
+  "estimatedCarbs": 50,
+  "estimatedFat": 12
+}
+```
+
+Keterangan:
+- `imageUrl`: URL foto makanan.
+- `foodName`: hasil pengenalan nama makanan.
+- `confidence`: tingkat keyakinan model AI, rentang 0–1.
+- `estimatedCalories`: estimasi kalori.
+- `estimatedProtein`: estimasi protein.
+- `estimatedCarbs`: estimasi karbohidrat.
+- `estimatedFat`: estimasi lemak.
+
+Backend bertugas memvalidasi dan menyimpan hasil tersebut ke Firestore. Backend belum menjalankan model pengenalan makanan.
+
+### 4. Alur Integrasi yang Diharapkan
+
+1. Pengguna mengambil foto makanan melalui Flutter.
+2. Flutter mengirim foto ke endpoint upload backend.
+3. Backend mengunggah foto ke Cloudinary.
+4. Backend mengembalikan `imageUrl`.
+5. Model AI memproses gambar melalui URL tersebut.
+6. Model AI menghasilkan nama makanan dan estimasi nutrisi.
+7. Hasil AI dikirim ke endpoint `/api/ai-results`.
+8. Backend menyimpan hasil AI ke Firestore.
+
+### 5. Tugas yang Masih Menjadi Tanggung Jawab Divisi AI
+
+1. Menentukan model atau API pengenalan makanan.
+2. Mengimplementasikan food recognition.
+3. Mengimplementasikan estimasi kalori dan nutrisi.
+4. Menentukan format output model.
+5. Menghubungkan hasil model dengan AI Results API.
+6. Melakukan pengujian integrasi bersama backend.
+
+### 6. Ketentuan Integrasi
+
+- Gunakan Firebase ID Token untuk autentikasi.
+- Jangan mengubah struktur endpoint backend tanpa koordinasi.
+- Jangan menyimpan API Secret atau kredensial sensitif di aplikasi Flutter.
+- Gunakan `imageUrl` dari respons upload Cloudinary.
+- Pastikan nilai `confidence` berada dalam rentang 0–1.
+- Koordinasikan perubahan format data dengan Backend Developer.
+
+### 7. Status Akhir
+
+Backend telah menyediakan autentikasi, penyimpanan gambar, dan penyimpanan hasil AI.
+
+**Pekerjaan utama yang masih menunggu adalah implementasi model AI dan integrasinya dengan backend.**
+
+Dokumen ini merupakan catatan serah terima sementara, bukan dokumentasi final proyek.

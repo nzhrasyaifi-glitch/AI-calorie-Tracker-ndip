@@ -1,0 +1,31 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Firebase credentials
+serviceAccountKey.json
+*-service-account*.json
+*firebase-adminsdk*.json
+
+# Logs
+npm-debug.log*
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local agent configuration
+.agents/
+.claude/
+
+# Firebase debug logs
+firebase-debug.log
+firestore-debug.log
+
+# Local test files
+test-admin.js

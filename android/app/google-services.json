@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "707956949146",
+    "project_id": "ai-calorie-tracker-5178b",
+    "storage_bucket": "ai-calorie-tracker-5178b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:707956949146:android:47b2d80fd4ee9ad23b1f23",
+        "android_client_info": {
+          "package_name": "com.example.ai_calorie_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTH-LSjdgLoSRZAaw1Uh0FJyi-7GHyILU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
